@@ -29,15 +29,19 @@ def push_to_hf_dataset():
     from run_all import FINAL_CSV_FILENAME, GITHUB_SHA
 
     csv_path = has_previous_benchmark()
-    if csv_path is not None:
-        current_results = pd.read_csv(FINAL_CSV_FILENAME)
-        previous_results = pd.read_csv(csv_path)
-
-        numeric_columns = current_results.select_dtypes(include=["float64", "int64"]).columns
+    previous_results = pd.read_csv(csv_path) if csv_path is not None else pd.DataFrame()
+    keys = ["scenario", "model_cls", "fullgraph", "mode"]
+    if set(keys).issubset(previous_results.columns):
+        current_results = pd.read_csv(FINAL_CSV_FILENAME).set_index(keys, drop=False)
+        previous_results = (
+            previous_results.drop_duplicates(keys, keep=False).set_index(keys).reindex(current_results.index)
+        )
+        numeric_columns = current_results.select_dtypes(include=["float64", "int64"]).columns.intersection(
+            previous_results.columns
+        )
 
         for column in numeric_columns:
-            # get previous values as floats, aligned to current index
-            prev_vals = previous_results[column].map(filter_float).reindex(current_results.index)
+            prev_vals = previous_results[column].map(filter_float)
 
             # get current values as floats
             curr_vals = current_results[column].astype(float)
