@@ -523,6 +523,7 @@ class MarigoldIntrinsicsPipeline(DiffusionPipeline):
             batch_image_latent = image_latent[i : i + batch_size]  # [B,4,h,w]
             batch_pred_latent = pred_latent[i : i + batch_size]  # [B,T*4,h,w]
             effective_batch_size = batch_image_latent.shape[0]
+            batch_generator = generator[i : i + batch_size] if isinstance(generator, list) else generator
             text = batch_empty_text_embedding[:effective_batch_size]  # [B,2,1024]
 
             self.scheduler.set_timesteps(num_inference_steps, device=device)
@@ -530,7 +531,7 @@ class MarigoldIntrinsicsPipeline(DiffusionPipeline):
                 batch_latent = torch.cat([batch_image_latent, batch_pred_latent], dim=1)  # [B,(1+T)*4,h,w]
                 noise = self.unet(batch_latent, t, encoder_hidden_states=text, return_dict=False)[0]  # [B,T*4,h,w]
                 batch_pred_latent = self.scheduler.step(
-                    noise, t, batch_pred_latent, generator=generator
+                    noise, t, batch_pred_latent, generator=batch_generator
                 ).prev_sample  # [B,T*4,h,w]
 
                 if XLA_AVAILABLE:

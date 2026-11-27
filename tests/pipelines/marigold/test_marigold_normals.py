@@ -41,6 +41,7 @@ from ...testing_utils import (
     torch_device,
 )
 from ..testing_utils import BasePipelineTesterConfig, MemoryTesterMixin, PipelineTesterMixin
+from .testing_utils import MarigoldBatchingTesterMixin
 
 
 enable_full_determinism()
@@ -130,7 +131,9 @@ class MarigoldNormalsPipelineTesterConfig(BasePipelineTesterConfig):
         }
 
 
-class TestMarigoldNormalsPipeline(MarigoldNormalsPipelineTesterConfig, PipelineTesterMixin):
+class TestMarigoldNormalsPipeline(
+    MarigoldNormalsPipelineTesterConfig, MarigoldBatchingTesterMixin, PipelineTesterMixin
+):
     def _test_marigold_normals(
         self,
         generator_seed: int = 0,

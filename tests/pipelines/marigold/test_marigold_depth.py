@@ -42,6 +42,7 @@ from ...testing_utils import (
     torch_device,
 )
 from ..testing_utils import BasePipelineTesterConfig, MemoryTesterMixin, PipelineTesterMixin
+from .testing_utils import MarigoldBatchingTesterMixin
 
 
 enable_full_determinism()
@@ -131,7 +132,7 @@ class MarigoldDepthPipelineTesterConfig(BasePipelineTesterConfig):
         }
 
 
-class TestMarigoldDepthPipeline(MarigoldDepthPipelineTesterConfig, PipelineTesterMixin):
+class TestMarigoldDepthPipeline(MarigoldDepthPipelineTesterConfig, MarigoldBatchingTesterMixin, PipelineTesterMixin):
     def _test_marigold_depth(
         self,
         generator_seed: int = 0,

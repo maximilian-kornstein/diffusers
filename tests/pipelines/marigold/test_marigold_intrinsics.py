@@ -42,6 +42,7 @@ from ...testing_utils import (
     torch_device,
 )
 from ..testing_utils import BasePipelineTesterConfig, MemoryTesterMixin, PipelineTesterMixin
+from .testing_utils import MarigoldBatchingTesterMixin
 
 
 enable_full_determinism()
@@ -131,7 +132,9 @@ class MarigoldIntrinsicsPipelineTesterConfig(BasePipelineTesterConfig):
         }
 
 
-class TestMarigoldIntrinsicsPipeline(MarigoldIntrinsicsPipelineTesterConfig, PipelineTesterMixin):
+class TestMarigoldIntrinsicsPipeline(
+    MarigoldIntrinsicsPipelineTesterConfig, MarigoldBatchingTesterMixin, PipelineTesterMixin
+):
     """The pipeline returns `n_targets` predictions per input image, all stacked along the batch axis, which is why
     the two batch tests below assert against `batch_size * n_targets` instead of `batch_size`."""
 
