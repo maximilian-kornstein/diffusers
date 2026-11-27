@@ -6,7 +6,7 @@ import pytest
 import torch
 from packaging import version
 
-from diffusers import DiffusionPipeline
+from diffusers import DiffusionPipeline, StableAudioDiTModel
 from diffusers.models.attention_processor import Attention, AttnAddedKVProcessor
 
 from ..testing_utils import torch_device
@@ -80,6 +80,42 @@ class TestAttnAddedKVProcessor:
         only_cross_attn_out = attn(**forward_args)
 
         assert (only_cross_attn_out != self_and_cross_attn_out).all()
+
+
+class TestStableAudioAttnProcessor:
+    def test_set_attention_backend(self):
+        torch.manual_seed(0)
+        model = StableAudioDiTModel(
+            sample_size=8,
+            in_channels=3,
+            out_channels=3,
+            num_layers=1,
+            attention_head_dim=4,
+            num_attention_heads=2,
+            num_key_value_attention_heads=1,
+            cross_attention_dim=4,
+            cross_attention_input_dim=4,
+            global_states_input_dim=8,
+            time_proj_dim=8,
+        ).eval()
+        angles = torch.randn(9, 2)
+        inputs = {
+            "hidden_states": torch.randn(1, 3, 8),
+            "timestep": torch.tensor([0.5]),
+            "encoder_hidden_states": torch.randn(1, 5, 4),
+            "global_hidden_states": torch.randn(1, 1, 8),
+            "rotary_embedding": (angles.cos(), angles.sin()),
+            "attention_mask": torch.tensor([[True] * 7 + [False]]),
+            "encoder_attention_mask": torch.tensor([[True] * 3 + [False] * 2]),
+        }
+
+        with torch.no_grad(), torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
+            reference = model(**inputs).sample
+        model.set_attention_backend("_native_math")
+        with torch.no_grad(), torch.nn.attention.sdpa_kernel([]):
+            output = model(**inputs).sample
+
+        torch.testing.assert_close(output, reference)
 
 
 class TestDeprecatedAttentionBlock:

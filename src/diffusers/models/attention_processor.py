@@ -2982,6 +2982,8 @@ class StableAudioAttnProcessor2_0:
     used in the Stable Audio model. It applies rotary embedding on query and key vector, and allows MHA, GQA or MQA.
     """
 
+    _attention_backend = None
+
     def __init__(self):
         if not hasattr(F, "scaled_dot_product_attention"):
             raise ImportError(
@@ -3011,6 +3013,7 @@ class StableAudioAttnProcessor2_0:
         attention_mask: torch.Tensor | None = None,
         rotary_emb: torch.Tensor | None = None,
     ) -> torch.Tensor:
+        from .attention_dispatch import dispatch_attention_fn
         from .embeddings import apply_rotary_emb
 
         residual = hidden_states
@@ -3084,13 +3087,14 @@ class StableAudioAttnProcessor2_0:
             query = query.to(query_dtype)
             key = key.to(key_dtype)
 
-        # the output of sdp = (batch, num_heads, seq_len, head_dim)
-        # TODO: add support for attn.scale when we move to Torch 2.1
-        hidden_states = F.scaled_dot_product_attention(
-            query, key, value, attn_mask=attention_mask, dropout_p=0.0, is_causal=False
+        hidden_states = dispatch_attention_fn(
+            query.transpose(1, 2),
+            key.transpose(1, 2),
+            value.transpose(1, 2),
+            attn_mask=attention_mask,
+            backend=self._attention_backend,
         )
-
-        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
+        hidden_states = hidden_states.flatten(2, 3)
         hidden_states = hidden_states.to(query.dtype)
 
         # linear proj
