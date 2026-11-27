@@ -33,7 +33,7 @@ When constructing a prompt, keep in mind:
 During inference:
 
 * The _quality_ of the generated audio sample can be controlled by the `num_inference_steps` argument; higher steps give higher quality audio at the expense of slower inference.
-* Multiple waveforms can be generated in one go: set `num_waveforms_per_prompt` to a value greater than 1 to enable. Automatic scoring will be performed between the generated waveforms and prompt text, and the audios ranked from best to worst accordingly.
+* Set `num_waveforms_per_prompt` to generate multiple variations of each prompt. The pipeline returns the waveforms in batch order.
 
 ## Quantization
 
