@@ -591,6 +591,9 @@ class QwenImage21Pipeline(DiffusionPipeline, QwenImageLoraLoaderMixin):
                 Cache the text and condition-image keys and values after the first step. Valid because
                 `causal_condition` modulates those tokens from `t = 0`, making their activations step-independent.
 
+                If a step callback receives or returns `prompt_embeds`, subsequent conditional steps recompute the
+                prefix so that edits to the embeddings take effect. The negative prompt can still use its cache.
+
                 Toggling this does not reproduce the same image bit-for-bit in reduced precision. Caching makes the
                 decode step attend with a different sequence layout than the prefill step, so the two tile differently
                 and land on different rounding; both agree with an fp32 reference to the same tolerance. A one-ULP
@@ -790,7 +793,7 @@ class QwenImage21Pipeline(DiffusionPipeline, QwenImageLoraLoaderMixin):
                         img_mask=image_pad_mask,
                         attention_kwargs=self.attention_kwargs,
                         kv_cache=cond_cache,
-                        kv_cache_mode=kv_mode,
+                        kv_cache_mode=kv_mode if cond_cache is not None else None,
                         return_dict=False,
                     )[0]
                 noise_pred = noise_pred[:, -latents.size(1) :]
@@ -824,6 +827,8 @@ class QwenImage21Pipeline(DiffusionPipeline, QwenImageLoraLoaderMixin):
                     for k in callback_on_step_end_tensor_inputs:
                         callback_kwargs[k] = locals()[k]
                     callback_outputs = callback_on_step_end(self, i, t, callback_kwargs)
+                    if "prompt_embeds" in callback_on_step_end_tensor_inputs or "prompt_embeds" in callback_outputs:
+                        cond_cache = None
                     latents = callback_outputs.pop("latents", latents)
                     prompt_embeds = callback_outputs.pop("prompt_embeds", prompt_embeds)
 

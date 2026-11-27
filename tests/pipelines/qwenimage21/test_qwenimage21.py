@@ -182,6 +182,46 @@ class QwenImage21PipelineTesterConfig(BasePipelineTesterConfig):
 
 
 class TestQwenImage21Pipeline(QwenImage21PipelineTesterConfig, PipelineTesterMixin):
+    @pytest.mark.parametrize("in_place", [False, True])
+    def test_kv_cache_respects_callback_prompt_edits(self, in_place):
+        pipe = self.get_pipeline()
+        inputs = self.get_dummy_inputs()
+        inputs.update(true_cfg_scale=3.0, output_type="latent")
+        replacement, _, _ = pipe.encode_prompt(prompt=inputs["prompt"])
+        replacement = torch.zeros_like(replacement)
+
+        def edit_prompt(pipe, step, timestep, tensors):
+            if step == 0:
+                if not in_place:
+                    return {"prompt_embeds": replacement}
+                tensors["prompt_embeds"].zero_()
+            return {}
+
+        inputs.update(
+            callback_on_step_end=edit_prompt,
+            callback_on_step_end_tensor_inputs=["prompt_embeds"] if in_place else ["latents"],
+        )
+        expected = pipe(**inputs, use_kv_cache=False).images
+        inputs["generator"] = self.get_generator(0)
+        actual = pipe(**inputs, use_kv_cache=True).images
+        assert_tensors_close(actual, expected)
+
+    @pytest.mark.parametrize(("tensor_input", "conditional_mode"), [("latents", "cached"), ("prompt_embeds", None)])
+    def test_callback_kv_cache_modes(self, tensor_input, conditional_mode):
+        pipe = self.get_pipeline()
+        inputs = self.get_dummy_inputs()
+        inputs.update(true_cfg_scale=3.0, output_type="latent")
+        modes = []
+        pipe.transformer.register_forward_pre_hook(
+            lambda module, args, kwargs: modes.append(kwargs["kv_cache_mode"]), with_kwargs=True
+        )
+        pipe(
+            **inputs,
+            callback_on_step_end=lambda pipe, step, timestep, tensors: tensors,
+            callback_on_step_end_tensor_inputs=[tensor_input],
+        )
+        assert modes == ["extract", "extract", conditional_mode, "cached"]
+
     @pytest.mark.parametrize("num_inference_steps", [None, 2])
     def test_sample_sigmas_from_pipeline_config(self, num_inference_steps):
         pipe = self.get_pipeline()
